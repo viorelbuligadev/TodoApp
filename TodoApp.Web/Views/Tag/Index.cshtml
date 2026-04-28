@@ -1,0 +1,71 @@
+@model IEnumerable<TodoApp.Web.Models.Tag>
+@{
+    ViewData["Title"] = "My Tags";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h2">My Tags</h1>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header fw-semibold">Add New Tag</div>
+                <div class="card-body">
+                    <form asp-action="Create" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Tag name</label>
+                            <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Work, Personal, Shopping" maxlength="50" />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Add Tag</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            @if (!Model.Any())
+            {
+                <div class="text-center text-muted py-5">
+                    <p class="fs-5">No tags yet. Create your first one!</p>
+                </div>
+            }
+            else
+            {
+                <div class="list-group">
+                    @foreach (var tag in Model)
+                    {
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span class="badge bg-primary fs-6">@tag.Name</span>
+                            <form asp-action="Delete" asp-route-id="@tag.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Delete tag \'@tag.Name\'? It will be removed from all todos.')">
+                                    <i class="bi bi-trash"></i> Delete
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

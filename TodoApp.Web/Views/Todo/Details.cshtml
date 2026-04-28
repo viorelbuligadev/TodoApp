@@ -1,0 +1,309 @@
+@model TodoApp.Web.Models.TodoItem
+@using TodoApp.Web.Models
+@section Scripts {
+    <style>
+        .comment-thread > summary,
+        .reply-form > summary { list-style: none; cursor: pointer; user-select: none; }
+        .comment-thread > summary::-webkit-details-marker,
+        .reply-form > summary::-webkit-details-marker { display: none; }
+        .comment-thread > summary .thread-closed { display: none; }
+        .comment-thread:not([open]) > summary .thread-open { display: none; }
+        .comment-thread:not([open]) > summary .thread-closed { display: inline; }
+    </style>
+}
+@{
+    ViewData["Title"] = "Todo Details";
+    var isOwner = (bool)ViewBag.IsOwner;
+    var accessLevel = (AccessLevel?)ViewBag.AccessLevel;
+    var shares = (IReadOnlyList<TodoItemShare>)ViewBag.Shares;
+    var currentUserId = (string)ViewBag.CurrentUserId;
+    var canEdit = isOwner || accessLevel == AccessLevel.Edit;
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Todo Details</h5>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (!isOwner)
+                        {
+                            <span class="badge bg-info text-dark">
+                                <i class="bi bi-share"></i>
+                                Shared — @(accessLevel == AccessLevel.Edit ? "Edit" : "Read Only")
+                            </span>
+                        }
+                        <span class="badge @(Model.Priority == Priority.High ? "bg-danger" : Model.Priority == Priority.Medium ? "bg-warning text-dark" : "bg-secondary")">
+                            @Model.Priority
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Title</dt>
+                        <dd class="col-sm-8">@Model.Title</dd>
+
+                        <dt class="col-sm-4">Description</dt>
+                        <dd class="col-sm-8">@(Model.Description ?? "—")</dd>
+
+                        <dt class="col-sm-4">Status</dt>
+                        <dd class="col-sm-8">
+                            @if (Model.IsCompleted)
+                            {
+                                <span class="badge bg-success">Completed</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Pending</span>
+                            }
+                            @if (canEdit)
+                            {
+                                <form asp-action="ToggleComplete" asp-route-id="@Model.Id" method="post" class="d-inline ms-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="returnAction" value="Details" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        @(Model.IsCompleted ? "Mark Pending" : "Mark Complete")
+                                    </button>
+                                </form>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4">Due Date</dt>
+                        <dd class="col-sm-8">
+                            @if (Model.DueDate.HasValue)
+                            {
+                                var isOverdue = !Model.IsCompleted && Model.DueDate.Value.Date < DateTime.Today;
+                                <span class="@(isOverdue ? "text-danger fw-semibold" : "")">
+                                    @Model.DueDate.Value.ToString("MMM dd, yyyy")
+                                    @if (isOverdue)
+                                    {
+                                        <span class="badge bg-danger ms-1">Overdue</span>
+                                    }
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4">Tags</dt>
+                        <dd class="col-sm-8">
+                            @if (Model.Tags.Any())
+                            {
+                                @foreach (var tag in Model.Tags)
+                                {
+                                    <span class="badge bg-primary me-1">@tag.Name</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4">Created</dt>
+                        <dd class="col-sm-8">@Model.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</dd>
+
+                        @if (Model.CompletedAt.HasValue)
+                        {
+                            <dt class="col-sm-4">Completed</dt>
+                            <dd class="col-sm-8">@Model.CompletedAt.Value.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</dd>
+                        }
+                    </dl>
+                </div>
+                <div class="card-footer d-flex gap-2">
+                    @if (isOwner)
+                    {
+                        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-sm">Edit</a>
+                        <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-danger btn-sm">Delete</a>
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Back to List</a>
+                    }
+                    else
+                    {
+                        <a asp-action="SharedWithMe" class="btn btn-outline-secondary btn-sm">Back to Shared</a>
+                    }
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Subtasks</span>
+                    @if (Model.Subtasks.Any())
+                    {
+                        var done = Model.Subtasks.Count(s => s.IsCompleted);
+                        var total = Model.Subtasks.Count;
+                        <span class="text-muted small">@done / @total done</span>
+                    }
+                </div>
+                <div class="card-body">
+                    @if (Model.Subtasks.Any())
+                    {
+                        var done = Model.Subtasks.Count(s => s.IsCompleted);
+                        var total = Model.Subtasks.Count;
+                        var percent = (int)((double)done / total * 100);
+                        <div class="progress mb-3" style="height: 8px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: @percent%"></div>
+                        </div>
+
+                        <ul class="list-group list-group-flush mb-3">
+                            @foreach (var subtask in Model.Subtasks.OrderBy(s => s.Order))
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    @if (canEdit)
+                                    {
+                                        <form asp-controller="Subtask" asp-action="Toggle" asp-route-id="@subtask.Id" method="post" class="d-flex align-items-center gap-2 flex-grow-1">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="todoItemId" value="@Model.Id" />
+                                            <button type="submit" class="btn btn-sm @(subtask.IsCompleted ? "btn-success" : "btn-outline-secondary")">
+                                                <i class="bi @(subtask.IsCompleted ? "bi-check-circle-fill" : "bi-circle")"></i>
+                                            </button>
+                                            <span class="@(subtask.IsCompleted ? "text-decoration-line-through text-muted" : "")">@subtask.Title</span>
+                                        </form>
+                                        <form asp-controller="Subtask" asp-action="Delete" asp-route-id="@subtask.Id" method="post" class="ms-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="todoItemId" value="@Model.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex align-items-center gap-2 flex-grow-1">
+                                            <i class="bi @(subtask.IsCompleted ? "bi-check-circle-fill text-success" : "bi-circle text-muted")"></i>
+                                            <span class="@(subtask.IsCompleted ? "text-decoration-line-through text-muted" : "")">@subtask.Title</span>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (canEdit)
+                    {
+                        <form asp-controller="Subtask" asp-action="Create" method="post" class="d-flex gap-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="todoItemId" value="@Model.Id" />
+                            <input type="text" name="title" class="form-control form-control-sm" placeholder="Add a subtask..." maxlength="200" />
+                            <button type="submit" class="btn btn-sm btn-primary text-nowrap">
+                                <i class="bi bi-plus-lg"></i> Add
+                            </button>
+                        </form>
+                    }
+                    else if (!Model.Subtasks.Any())
+                    {
+                        <p class="text-muted small mb-0">No subtasks.</p>
+                    }
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Comments</span>
+                    @if (Model.Comments.Any())
+                    {
+                        <span class="text-muted small">@Model.Comments.Count</span>
+                    }
+                </div>
+                <div class="card-body">
+                    @{
+                        var allComments = Model.Comments.ToList();
+                        var topLevel = allComments.Where(c => c.ParentCommentId == null).ToList();
+                    }
+                    @if (topLevel.Any())
+                    {
+                        <div class="mb-3">
+                            @foreach (var comment in topLevel)
+                            {
+                                @await Html.PartialAsync("_CommentNode", new CommentNodeViewModel
+                                {
+                                    Comment = comment,
+                                    AllComments = allComments,
+                                    Depth = 0,
+                                    TodoItemId = Model.Id,
+                                    CurrentUserId = currentUserId,
+                                    IsOwner = isOwner
+                                })
+                            }
+                        </div>
+                    }
+
+                    <form asp-controller="Comment" asp-action="Add" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="todoItemId" value="@Model.Id" />
+                        <div class="d-flex gap-2">
+                            <textarea name="body" class="form-control form-control-sm" rows="2" placeholder="Add a comment..." maxlength="1000"></textarea>
+                            <button type="submit" class="btn btn-sm btn-primary align-self-end text-nowrap">
+                                <i class="bi bi-chat-left-text"></i> Post
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            @if (isOwner)
+            {
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <span class="fw-semibold">Sharing</span>
+                    </div>
+                    <div class="card-body">
+                        @if (TempData["ShareMessage"] is string shareMsg)
+                        {
+                            <div class="alert alert-warning alert-dismissible fade show py-2" role="alert">
+                                @shareMsg
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        }
+
+                        @if (shares.Any())
+                        {
+                            <ul class="list-group list-group-flush mb-3">
+                                @foreach (var share in shares)
+                                {
+                                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                        <div>
+                                            <span>@share.SharedWithUser.Email</span>
+                                            <span class="badge @(share.AccessLevel == AccessLevel.Edit ? "bg-warning text-dark" : "bg-secondary") ms-2">
+                                                @(share.AccessLevel == AccessLevel.Edit ? "Edit" : "Read Only")
+                                            </span>
+                                        </div>
+                                        <form asp-controller="Share" asp-action="Remove" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="todoItemId" value="@Model.Id" />
+                                            <input type="hidden" name="sharedWithUserId" value="@share.SharedWithUserId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </form>
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        <form asp-controller="Share" asp-action="Add" method="post" class="row g-2 align-items-end">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="todoItemId" value="@Model.Id" />
+                            <div class="col">
+                                <input type="email" name="email" class="form-control form-control-sm" placeholder="User's email address" required />
+                            </div>
+                            <div class="col-auto">
+                                <select name="accessLevel" class="form-select form-select-sm">
+                                    <option value="@AccessLevel.ReadOnly">Read Only</option>
+                                    <option value="@AccessLevel.Edit">Edit</option>
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-share"></i> Share
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,14 @@
+encryptionsalt: v1:NAS8QLbJI7M=:v1:eDxxNZv6nU38uZEJ:es1i0r4SUua0r6hv6+9vML2ulknckg==
+config:
+  todoapp-infrastructure:sqlAdminPassword:
+    secure: v1:3AIBwSzsYDg4B+7X:66JlIUg4+eayeqIL27Ja4GUsN6s8FH/w2iRqAw==
+  todoapp-infrastructure:imageTag: latest
+  todoapp-infrastructure:dockerHubUsername: viorelbuliga
+  todoapp-infrastructure:dockerHubPassword:
+    secure: v1:qWPHBwQvwqAw8W71:duxIh5NMwkxTiGzvMadu3uuZmB01bv9c+A==
+  todoapp-infrastructure:sendGridApiKey:
+    secure: v1:800mX8q3f19AioPv:3wiKt1kXiATpGqCJ9t79cCB0hnXKVIISF2lgiGSHN1hgtYuWHNBfScxwXPCe/6IDiV6tmFybCAKPc5X04pRjjIytYLWoeyv+UzE4F1cpm9n/GkIQnQ==
+  todoapp-infrastructure:supabaseConnectionString:
+    secure: v1:YVHri0vYATP6enc0:MrLa8lKYxYCvkSlx6mXbsTh+yhOUrILHO/N/uNnBm09dfvCDK4Hv6PB0Qy9L8Kw4U4QkrfCnqbmlgKb01gIGa+SCpSLwYjF4qyo1r5FO4VQ7ir+3tWsGtit3tbSN9mkgTDOi4pnQXGFpabayJo5FBfG7Roj3d6VufyJqsye7fDZHpMlqHOlhfqDYVZqP3JONnNhz8bn2ff0NLFoV0ucwgM7707rlLN8Dhke16gvMdwU7szK5664=
+  todoapp-infrastructure:jwtSecret:
+    secure: v1:hTZ3XFqCVb3WqSEo:VXI4+m4sq14/OUCKoFmuLC1jK8ye/vCe7WJIYfVntdh20Y8rWxqKyIKBCl9gM9TLevUsjgU/iX/dR0g5pBD9iD9FCEqJiXdr+SIvKg==

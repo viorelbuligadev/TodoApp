@@ -1,0 +1,3 @@
+name: todoapp-infrastructure
+runtime: dotnet
+description: TodoApp Azure infrastructure using Azure Container Apps

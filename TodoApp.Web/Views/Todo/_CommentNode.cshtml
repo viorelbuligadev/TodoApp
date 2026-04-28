@@ -1,0 +1,68 @@
+@model TodoApp.Web.Models.CommentNodeViewModel
+@using TodoApp.Web.Models
+@{
+    var comment = Model.Comment;
+    var indent = Math.Min(Model.Depth * 1.25, 5);
+    var children = Model.AllComments.Where(c => c.ParentCommentId == comment.Id).ToList();
+}
+
+<div class="border-start ps-3 mb-3" style="margin-left: @indent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)rem">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <span class="fw-semibold small">@comment.Author.Email</span>
+            <span class="text-muted small ms-2">@comment.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</span>
+        </div>
+        @if (comment.AuthorId == Model.CurrentUserId || Model.IsOwner)
+        {
+            <form asp-controller="Comment" asp-action="Delete" asp-route-id="@comment.Id" method="post" class="ms-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="todoItemId" value="@Model.TodoItemId" />
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </form>
+        }
+    </div>
+
+    <p class="mb-2 mt-1">@comment.Body</p>
+
+    @if (children.Any())
+    {
+        <details open class="comment-thread">
+            <summary class="text-muted small mb-2">
+                <span class="thread-open"><i class="bi bi-chevron-down"></i> @children.Count @(children.Count == 1 ? "reply" : "replies")</span>
+                <span class="thread-closed"><i class="bi bi-chevron-right"></i> @children.Count @(children.Count == 1 ? "reply" : "replies")</span>
+            </summary>
+            @foreach (var child in children)
+            {
+                @await Html.PartialAsync("_CommentNode", new CommentNodeViewModel
+                {
+                    Comment = child,
+                    AllComments = Model.AllComments,
+                    Depth = Model.Depth + 1,
+                    TodoItemId = Model.TodoItemId,
+                    CurrentUserId = Model.CurrentUserId,
+                    IsOwner = Model.IsOwner
+                })
+            }
+        </details>
+    }
+
+    <details class="reply-form">
+        <summary class="text-muted small">
+            <i class="bi bi-reply"></i> Reply
+        </summary>
+        <form asp-controller="Comment" asp-action="Add" method="post" class="mt-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="todoItemId" value="@Model.TodoItemId" />
+            <input type="hidden" name="parentCommentId" value="@comment.Id" />
+            <div class="d-flex gap-2">
+                <textarea name="body" class="form-control form-control-sm" rows="2"
+                          placeholder="Reply to @comment.Author.Email..." maxlength="1000"></textarea>
+                <button type="submit" class="btn btn-sm btn-outline-primary align-self-end text-nowrap">
+                    <i class="bi bi-reply"></i> Post
+                </button>
+            </div>
+        </form>
+    </details>
+</div>

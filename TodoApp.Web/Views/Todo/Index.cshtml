@@ -1,0 +1,130 @@
+@model IEnumerable<TodoApp.Web.Models.TodoItem>
+@using TodoApp.Web.Models
+@{
+    ViewData["Title"] = "My Todos";
+    var currentFilter = (TodoFilter)ViewBag.Filter;
+    var showCompleted = (bool)ViewBag.ShowCompleted;
+    var currentTagId = (int?)ViewBag.TagId;
+    var allTags = (IEnumerable<Tag>)ViewBag.Tags;
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h2">My Todos</h1>
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> New Todo
+        </a>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-end mb-0">
+        <ul class="nav nav-tabs border-bottom-0">
+            <li class="nav-item">
+                <a class="nav-link @(currentFilter == TodoFilter.Today ? "active" : "")" asp-action="Index" asp-route-filter="Today" asp-route-showCompleted="@showCompleted">Today</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(currentFilter == TodoFilter.Week ? "active" : "")" asp-action="Index" asp-route-filter="Week" asp-route-showCompleted="@showCompleted">This Week</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(currentFilter == TodoFilter.Month ? "active" : "")" asp-action="Index" asp-route-filter="Month" asp-route-showCompleted="@showCompleted">This Month</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(currentFilter == TodoFilter.All ? "active" : "")" asp-action="Index" asp-route-filter="All" asp-route-showCompleted="@showCompleted">All</a>
+            </li>
+        </ul>
+        <a asp-action="Index" asp-route-filter="@currentFilter" asp-route-showCompleted="@(!showCompleted)"
+           class="btn btn-sm @(showCompleted ? "btn-secondary" : "btn-outline-secondary") mb-1">
+            <i class="bi @(showCompleted ? "bi-eye-slash" : "bi-eye")"></i>
+            @(showCompleted ? "Hide completed" : "Show completed")
+        </a>
+    </div>
+    <div class="border-top mb-3"></div>
+
+    @if (allTags.Any())
+    {
+        <div class="d-flex flex-wrap gap-2 mb-4 align-items-center">
+            <small class="text-muted me-1">Filter by tag:</small>
+            <a asp-action="Index" asp-route-filter="@currentFilter" asp-route-showCompleted="@showCompleted"
+               class="btn btn-sm @(currentTagId == null ? "btn-secondary" : "btn-outline-secondary")">All</a>
+            @foreach (var tag in allTags)
+            {
+                <a asp-action="Index" asp-route-filter="@currentFilter" asp-route-showCompleted="@showCompleted" asp-route-tagId="@tag.Id"
+                   class="btn btn-sm @(currentTagId == tag.Id ? "btn-primary" : "btn-outline-primary")">@tag.Name</a>
+            }
+        </div>
+    }
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="text-center text-muted py-5">
+            <p class="fs-5">No todos yet. Create your first one!</p>
+        </div>
+    }
+    else
+    {
+        <div class="list-group">
+            @foreach (var item in Model)
+            {
+                <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-start position-relative @(item.IsCompleted ? "list-group-item-light" : (item.DueDate.HasValue && item.DueDate.Value.Date < DateTime.Today && !item.IsCompleted ? "list-group-item-danger" : ""))">
+                    <a asp-action="Details" asp-route-id="@item.Id" class="stretched-link"></a>
+                    <div class="d-flex align-items-start gap-3 flex-grow-1">
+                        <form asp-action="ToggleComplete" asp-route-id="@item.Id" method="post" class="mt-1 position-relative">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm @(item.IsCompleted ? "btn-success" : "btn-outline-secondary")" title="Toggle complete">
+                                <i class="bi @(item.IsCompleted ? "bi-check-circle-fill" : "bi-circle")"></i>
+                            </button>
+                        </form>
+                        <div>
+                            <span class="fw-semibold @(item.IsCompleted ? "text-decoration-line-through text-muted" : "")">@item.Title</span>
+                            @if (!string.IsNullOrEmpty(item.Description))
+                            {
+                                <p class="text-muted small mb-0">@item.Description</p>
+                            }
+                            <div class="mt-1">
+                                <span class="badge @(item.Priority == TodoApp.Web.Models.Priority.High ? "bg-danger" : item.Priority == TodoApp.Web.Models.Priority.Medium ? "bg-warning text-dark" : "bg-secondary")">
+                                    @item.Priority
+                                </span>
+                                @if (item.DueDate.HasValue)
+                                {
+                                    var isOverdue = !item.IsCompleted && item.DueDate.Value.Date < DateTime.Today;
+                                    <span class="badge @(isOverdue ? "bg-danger" : "bg-info text-dark") ms-1">
+                                        <i class="bi bi-calendar-event"></i>
+                                        Due @item.DueDate.Value.ToString("MMM dd, yyyy")
+                                        @if (isOverdue)
+                                        {
+                                            <span> — Overdue</span>
+                                        }
+                                    </span>
+                                }
+                                @foreach (var tag in item.Tags)
+                                {
+                                    <span class="badge bg-primary ms-1">@tag.Name</span>
+                                }
+                                @if (item.Subtasks.Any())
+                                {
+                                    var subtaskDone = item.Subtasks.Count(s => s.IsCompleted);
+                                    var subtaskTotal = item.Subtasks.Count;
+                                    <span class="badge bg-light text-dark border ms-1">
+                                        <i class="bi bi-list-check"></i> @subtaskDone/@subtaskTotal
+                                    </span>
+                                }
+                                <small class="text-muted ms-2">Created @item.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 ms-3 position-relative">
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Delete</a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

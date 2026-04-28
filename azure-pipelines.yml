@@ -1,0 +1,95 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr: none
+
+variables:
+  imageName: 'todoapp-web'
+  imageTag: '$(Build.BuildId)'
+  pulumiStack: 'todo-dev'
+  buildConfiguration: 'Release'
+
+stages:
+  - stage: Build
+    displayName: 'Build & Test'
+    jobs:
+      - job: Test
+        displayName: 'Run Tests'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: UseDotNet@2
+            displayName: 'Use .NET 10'
+            inputs:
+              version: '10.x'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Run tests'
+            inputs:
+              command: test
+              projects: 'TodoApp.Tests/TodoApp.Tests.csproj'
+              arguments: '--configuration $(buildConfiguration)'
+
+      - job: BuildAndPush
+        displayName: 'Build & Push Docker Image'
+        dependsOn: Test
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: Docker@2
+            displayName: 'Build and push image to Docker Hub'
+            inputs:
+              command: buildAndPush
+              repository: '$(dockerHubUsername)/$(imageName)'
+              dockerfile: 'TodoApp.Web/Dockerfile'
+              containerRegistry: 'docker-hub-service-connection'
+              buildContext: 'TodoApp.Web'
+              tags: |
+                $(imageTag)
+                latest
+
+  - stage: Deploy
+    displayName: 'Deploy to Azure'
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - deployment: PulumiDeploy
+        displayName: 'Pulumi Up'
+        pool:
+          vmImage: 'ubuntu-latest'
+        environment: 'production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: UseDotNet@2
+                  displayName: 'Use .NET 10'
+                  inputs:
+                    version: '10.x'
+
+                - task: AzureCLI@2
+                  displayName: 'Deploy with Pulumi'
+                  inputs:
+                    azureSubscription: 'azure-service-connection'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    inlineScript: |
+                      curl -fsSL https://get.pulumi.com | sh
+                      export PATH=$PATH:$HOME/.pulumi/bin
+
+                      export ARM_CLIENT_ID=$servicePrincipalId
+                      export ARM_CLIENT_SECRET=$servicePrincipalKey
+                      export ARM_TENANT_ID=$tenantId
+                      export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+
+                      cd infrastructure
+                      pulumi stack select $(pulumiStack)
+                      pulumi config set imageTag $(imageTag)
+                      pulumi up --yes --skip-preview
+                  env:
+                    PULUMI_ACCESS_TOKEN: $(pulumiAccessToken)
